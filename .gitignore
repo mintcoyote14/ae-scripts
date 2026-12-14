@@ -6,3 +6,7 @@ desktop.ini
 
 # Runtime state of the MCP Status panel
 _system/mcp_status/
+
+# Claude policy watch: corporate policy copies stay local
+_system/policy_watch/snapshots/
+_system/policy_watch/CHANGES.log
