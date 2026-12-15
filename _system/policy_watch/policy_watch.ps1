@@ -23,16 +23,29 @@ function Write-Log($text) {
     Add-Content -Path $Log -Value ("[$stamp] " + $text) -Encoding UTF8
 }
 
-function Show-Note($title, $text) {
-    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-    $n = New-Object System.Windows.Forms.NotifyIcon
-    $n.Icon = [System.Drawing.SystemIcons]::Information
-    $n.Visible = $true
-    $n.BalloonTipTitle = $title
-    $n.BalloonTipText = $text
-    $n.ShowBalloonTip(15000)
-    Start-Sleep -Seconds 16
-    $n.Dispose()
+# Windows toast that stays on screen until dismissed and then sits in Action Center.
+# "Open log" opens CHANGES.log. Shown under the PowerShell app id (no registration needed).
+$ToastAppId = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe'
+function Show-Note($title, $lines) {
+    [void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
+    [void][Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime]
+    $esc = { param($s) [Security.SecurityElement]::Escape([string]$s) }
+    $logUri = & $esc ([Uri]$Log).AbsoluteUri
+    $body = (@($lines) | Select-Object -First 2 | ForEach-Object { "<text>$(& $esc $_)</text>" }) -join ''
+    $xml = @"
+<toast scenario="reminder" activationType="protocol" launch="$logUri">
+  <visual><binding template="ToastGeneric"><text>$(& $esc $title)</text>$body</binding></visual>
+  <actions>
+    <action content="Open log" activationType="protocol" arguments="$logUri"/>
+    <action content="Dismiss" activationType="system" arguments="dismiss"/>
+  </actions>
+</toast>
+"@
+    $doc = New-Object Windows.Data.Xml.Dom.XmlDocument
+    $doc.LoadXml($xml)
+    $toast = New-Object Windows.UI.Notifications.ToastNotification $doc
+    $toast.Tag = 'policy'
+    [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($ToastAppId).Show($toast)
 }
 
 # flatten JSON into "path = value" lines so changes read like a list
@@ -69,7 +82,7 @@ function Get-HookState {
 }
 
 if ($Test) {
-    Show-Note 'Claude policy watch' 'Test notification - the watcher works.'
+    Show-Note 'Claude policy watch (test)' @('Test notification - the watcher works.', "MCP Status hook: $(Get-HookState)")
     exit 0
 }
 
@@ -121,5 +134,5 @@ if ($hook -ne $prevHook) {
 }
 
 if ($notes.Count) {
-    Show-Note 'Claude policy changed' (($notes -join "`n") + "`nDetails: $Log")
+    Show-Note 'Claude policy changed' @(($notes -join '; '), 'Details: CHANGES.log')
 }
