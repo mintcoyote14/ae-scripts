@@ -7,7 +7,9 @@
 //   Stop / SessionEnd / UserPromptSubmit -> <sid>.txt and <sid>.plan removed ; log "free"
 //
 // Files live in STATUS_DIR. The panel is red while any <sid>.txt exists.
-// Never blocks the agent: always exits 0, prints nothing.
+// AE queue (2026-12-16): a PreToolUse on mcp__aftereffects__* is DENIED while
+// another session holds AE (fresh <sid>.txt, see otherHolder). Otherwise the
+// hook never blocks: always exits 0 and prints nothing.
 
 var fs = require("fs");
 var path = require("path");
@@ -105,6 +107,47 @@ function updatePlan(sid, tool, input) {
     if (items.length) savePlan(sid, items);
 }
 
+// --- AE queue: one session at a time ------------------------------------------
+// Another session "holds" AE while its <sid>.txt exists (removed on its Stop /
+// SessionEnd) and is fresh: a call still running counts for RUNNING_STALE_MS,
+// a finished call for IDLE_STALE_MS (then a crashed or wandered-off holder no
+// longer blocks).
+var IDLE_STALE_MS = 10 * 60 * 1000;
+var RUNNING_STALE_MS = 90 * 60 * 1000;
+
+function otherHolder(sid, now) {
+    var best = null;
+    var files;
+    try { files = fs.readdirSync(STATUS_DIR); } catch (e) { return null; }
+    files.forEach(function (f) {
+        if (!/\.txt$/.test(f) || f === sid + ".txt") return;
+        var kv = readKv(path.join(STATUS_DIR, f));
+        var last = parseInt(kv.last, 10) || 0;
+        var limit = kv.phase === "running" ? RUNNING_STALE_MS : IDLE_STALE_MS;
+        if (!last || now - last > limit) return;
+        kv.session = kv.session || f.replace(/\.txt$/, "");
+        if (!best || last > (parseInt(best.last, 10) || 0)) best = kv;
+    });
+    return best;
+}
+
+function denyAe(h, now) {
+    var ago = Math.round((now - (parseInt(h.last, 10) || now)) / 1000);
+    var reason = "AE QUEUE: After Effects is in use by another Claude session (" +
+        h.session.slice(0, 8) + ", folder " + baseName(h.cwd) + ", " +
+        (h.phase === "running" ? "call running now: " : "last call " + ago + " s ago: ") + clean(h.tool) +
+        "). Only one session drives AE at a time. Do not retry in a loop and do not close or touch its project. " +
+        "Wait until it is free (it frees when that session ends its turn, or after 10 min without AE calls), " +
+        "or ask the main session (2027) for the AE slot. Status: D:/_SCRIPTS_/_system/mcp_status/*.txt";
+    process.stdout.write(JSON.stringify({
+        hookSpecificOutput: {
+            hookEventName: "PreToolUse",
+            permissionDecision: "deny",
+            permissionDecisionReason: reason
+        }
+    }));
+}
+
 // --- main ---------------------------------------------------------------------
 function main() {
     var data;
@@ -140,6 +183,16 @@ function main() {
     var op = data.tool_input && data.tool_input.operation ? String(data.tool_input.operation) : "";
     var shown = op ? short + " " + op : short;
     var pre = event === "PreToolUse";
+
+    // AE queue (Artem 2026-12-16): only one session may drive AE at a time.
+    if (pre) {
+        var holder = otherHolder(sid, now);
+        if (holder) {
+            log("wait", sid, label, shown, "held by " + holder.session.slice(0, 8));
+            denyAe(holder, now);
+            return;
+        }
+    }
 
     writeAtomic(stateFile, [
         "state=busy",
