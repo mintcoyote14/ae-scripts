@@ -133,7 +133,8 @@ if (-not $node) {
         $events = [ordered]@{
             PreToolUse       = "$($prefix).*|mcp__ccd_turn__update_plan|mcp__ccd_turn__wrap_up|TodoWrite"
             PostToolUse      = "$($prefix).*"
-            Stop             = $null
+            PostToolUseFailure = "$($prefix).*"
+            Stop            = $null
             SessionEnd       = $null
             UserPromptSubmit = $null
         }

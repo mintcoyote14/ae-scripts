@@ -131,7 +131,8 @@ function main() {
         return;
     }
 
-    if ((event !== "PreToolUse" && event !== "PostToolUse") || tool.indexOf(AE_PREFIX) !== 0) return;
+    var failed = event === "PostToolUseFailure";
+    if ((event !== "PreToolUse" && event !== "PostToolUse" && !failed) || tool.indexOf(AE_PREFIX) !== 0) return;
 
     var prev = readKv(stateFile);
     var now = Date.now();
@@ -151,8 +152,10 @@ function main() {
         "session=" + sid
     ].join("\n") + "\n");
 
+    var ms = prev.last ? String(now - parseInt(prev.last, 10)) : "";
     if (pre) log("run", sid, label, shown, "");
-    else log("done", sid, label, shown, prev.last ? String(now - parseInt(prev.last, 10)) : "");
+    else if (failed) log("fail", sid, label, shown, ms + " " + clean(String(data.error || "")).slice(0, 160));
+    else log("done", sid, label, shown, ms);
 }
 
 try { main(); } catch (e) {}

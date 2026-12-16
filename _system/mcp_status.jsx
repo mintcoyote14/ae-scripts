@@ -362,6 +362,7 @@
             var t = clock(+f[0]), kind = f[3];
             if (kind === "run")       { row.text = t + "  \u25B8 " + f[4];                         fg(row, C.amber); }
             else if (kind === "done") { row.text = t + "  \u2713 " + f[4] + "  " + secs(f[5]);     fg(row, C.dim); }
+            else if (kind === "fail") { row.text = t + "  ✗ " + f[4] + "  failed";              fg(row, C.red); }
             else if (kind === "free") { row.text = t + "  \u25CF " + f[2] + " finished \u00B7 free"; fg(row, C.green); }
             else                      { row.text = t + "  " + f[3] + " " + f[4];                    fg(row, C.dim); }
         }
