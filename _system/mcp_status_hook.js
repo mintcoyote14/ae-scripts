@@ -112,7 +112,7 @@ function updatePlan(sid, tool, input) {
 // SessionEnd) and is fresh: a call still running counts for RUNNING_STALE_MS,
 // a finished call for IDLE_STALE_MS (then a crashed or wandered-off holder no
 // longer blocks).
-var IDLE_STALE_MS = 10 * 60 * 1000;
+var IDLE_STALE_MS = 3 * 60 * 1000;   // 12-17: was 10 min; branches report "AE free" before their turn ends, 3 min idle is enough
 var RUNNING_STALE_MS = 90 * 60 * 1000;
 
 function otherHolder(sid, now) {
