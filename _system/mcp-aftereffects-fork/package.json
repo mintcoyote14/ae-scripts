@@ -1,0 +1,10 @@
+{
+  "dependencies": {
+    "@kumoproductions/mcp-aftereffects": "^0.3.3"
+  },
+  "_npx": {
+    "packages": [
+      "@kumoproductions/mcp-aftereffects"
+    ]
+  }
+}

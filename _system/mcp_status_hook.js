@@ -138,7 +138,7 @@ function denyAe(h, now) {
         (h.phase === "running" ? "call running now: " : "last call " + ago + " s ago: ") + clean(h.tool) +
         "). Only one session drives AE at a time. Do not retry in a loop and do not close or touch its project. " +
         "Wait until it is free (it frees when that session ends its turn, or after 10 min without AE calls), " +
-        "or ask the main session (2027) for the AE slot. Status: D:/_SCRIPTS_/_system/mcp_status/*.txt";
+        "or ask the main session (2027) for the AE slot. Status: " + STATUS_DIR.replace(/\\/g, "/") + "/*.txt";
     process.stdout.write(JSON.stringify({
         hookSpecificOutput: {
             hookEventName: "PreToolUse",
