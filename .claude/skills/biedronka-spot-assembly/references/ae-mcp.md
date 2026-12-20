@@ -1,8 +1,10 @@
 # Практика роботи з AE MCP
 
 ## Обмеження середовища
-- **`eval.run` вимкнено** (потрібен `AE_MCP_ENABLE_EVAL=1`), тому працюй готовими операціями `ae_do` (каталог: `ae_catalog`, можна по категорії). Кілька операцій — одним `batch.run` (`args: { ops: [{operation, args}], stopOnError: true }`). Одна операція = одна undo-група; `project.undo` не клади в `batch`.
-- Python на машині нема (тільки заглушка Microsoft Store); для обробки JSON і зображень — PowerShell (`ConvertFrom-Json`, `System.Drawing`) чи Node. Розпізнавання мови нема (тільки англійський SAPI, для польської не годиться). Whisper не ставили без дозволу: завантаження треба підтверджувати.
+- Працюй готовими операціями `ae_do` (каталог: `ae_catalog`, можна по категорії). `eval.run` увімкнений (підтвердив користувач 20.12.2026; напр. `app.open` для конвертованих шаблонів), але першим вибором лишаються готові операції. Кілька операцій — одним `batch.run` (`args: { ops: [{operation, args}], stopOnError: true }`). Одна операція = одна undo-група; `project.undo` не клади в `batch`.
+- Працюємо в After Effects 2027 (`D:\Claude\CLAUDE.md`: спершу `ae_version_info`). Старі проєкти відкриваються як конвертовані.
+- Python є (Python312 per-user, з pillow/numpy; кликати повним шляхом або `py -I`); для JSON і зображень годиться й PowerShell (`ConvertFrom-Json`, `System.Drawing`). Розпізнавання польської мови нема, тому монтаж по голосу робить користувач.
+- Мережа X: може пропасти: тоді AE вилітає; нічого не робити, чекати й сказати користувачу.
 - `ae_project_info` і `ae_comp_info` для великих проєктів видають 60–100 тис. символів і зберігаються у файл; читай їх через PowerShell або бери вужчі операції `item.list` (з `folder`, `type`, `nameContains`, `limit`).
 
 ## Корисні операції
@@ -39,7 +41,7 @@
 $compo='…\W41\compo'
 $work=Join-Path $compo '_ai_progress'; New-Item -ItemType Directory -Force $work | Out-Null
 # новий спот: копія шаблону під правильною назвою
-Copy-Item '…\_TEMPLATE\Template_SPOT_v08.aep' (Join-Path $work 'W41A_1_<P1>_<P2>_<P3>_v01.aep')
+Copy-Item '…\_TEMPLATE\<актуальний шаблон, pipeline-rules.md §9>.aep' (Join-Path $work 'W41A_1_<P1>_<P2>_<P3>_v01.aep')
 # резерв перед великою правкою (проєкт уже збережено)
 $f=Join-Path $work 'W41A_1_<P1>_<P2>_<P3>_v01.aep'
 $b=Join-Path $work '_backup'; New-Item -ItemType Directory -Force $b | Out-Null
