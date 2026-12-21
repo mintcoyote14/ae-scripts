@@ -58,4 +58,22 @@ patch("dist/tools/version-info.js",
                     if (_it instanceof CompItem) return typeof _it.saveFrameToPng === "function";
                 }}
                 return true;''')
+# 5. No push fallback (Artem 2026-12-20: «щоб більше не вискакувало»). With no live resident agent the server
+#    started AfterFX.exe -r for every call, which brings After Effects to the front each time. Now such a call
+#    fails with a clear message instead; the AE hook (mcp_status_hook.js) restarts the agent before the call.
+#    Escape hatch: AE_MCP_ALLOW_PUSH=1 in the server env restores the old launch path.
+patch("dist/transport/instances.js",
+      '''        if (live.length === 0)
+            return { mode: "push" };''',
+      f'''        if (live.length === 0) {{ // {MARK}: no push launch (it raises the AE window on every call)
+            if (process.env.AE_MCP_ALLOW_PUSH === "1")
+                return {{ mode: "push" }};
+            return {{
+                mode: "error",
+                message: "the After Effects agent is not running, and the launch path that raises the AE window is switched off on this PC",
+                hint: "The AE hook restarts the agent by itself before a call: wait 5 seconds and call again. Still failing: " +
+                    "After Effects is not running, or it shows a dialog (ask Artem to look), or start the agent by hand: " +
+                    "AfterFX.exe -r D:/_SCRIPTS_/_system/mcp_agent_start.jsx",
+            }};
+        }}''')
 print("done")

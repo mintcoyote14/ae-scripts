@@ -31,6 +31,61 @@ var LOG_MAX_BYTES = 64 * 1024;
 var LOG_KEEP_LINES = 300;
 var AE_PREFIX = process.argv[2] || "mcp__aftereffects__";
 
+// ---- AE resident agent watchdog (2026-12-20)
+// The agent (mcp-aftereffects, pull mode) keeps After Effects in the background. Its polling task can die while
+// After Effects keeps running: then every MCP call starts AfterFX.exe -r and AE jumps to the front on each call.
+// Before an AE call: no live heartbeat and AE is running -> start the agent again (one start, rate-limited) and give
+// it a few seconds, so this call already goes through the agent. Never blocks a call; any error is swallowed.
+// Env overrides for tests: AE_AGENT_INSTANCES (heartbeat folder), AE_AGENT_DRYRUN=1 (no process check, no start).
+var AGENT_INSTANCES = process.env.AE_AGENT_INSTANCES ||
+    path.join(require("os").tmpdir(), "mcp-aftereffects", "runtime", "instances");
+var AGENT_START_JSX = "D:\\_SCRIPTS_\\_system\\mcp_agent_start.jsx";
+var AGENT_EXE = process.env.AE_MCP_EXE || "C:\\Program Files\\Adobe\\Adobe After Effects 2027\\Support Files\\AfterFX.exe";
+var AGENT_LIVE_MS = 20 * 1000;
+var AGENT_BUSY_MS = 90 * 60 * 1000;
+var AGENT_RETRY_MS = 3 * 60 * 1000;
+var AGENT_WAIT_MS = 5000;
+
+function agentAlive(now) {
+    var dirs;
+    try { dirs = fs.readdirSync(AGENT_INSTANCES); } catch (e) { return false; }
+    for (var i = 0; i < dirs.length; i++) {
+        var hb = path.join(AGENT_INSTANCES, dirs[i], "heartbeat.json");
+        try {
+            var age = now - fs.statSync(hb).mtimeMs;
+            if (age < AGENT_LIVE_MS) return true;
+            if (age < AGENT_BUSY_MS && JSON.parse(fs.readFileSync(hb, "utf8")).busy === true) return true;
+        } catch (e) { /* no heartbeat in this folder */ }
+    }
+    return false;
+}
+
+function aeRunning() {
+    try {
+        var out = require("child_process").execFileSync("tasklist", ["/FI", "IMAGENAME eq AfterFX.exe", "/NH"],
+            { timeout: 4000, windowsHide: true, encoding: "utf8" });
+        return /AfterFX\.exe/i.test(out);
+    } catch (e) { return false; }
+}
+
+function ensureAgent(sid, label, shown, now) {
+    if (agentAlive(now)) return;
+    var stamp = path.join(STATUS_DIR, "agent_restart.stamp");
+    try { if (now - fs.statSync(stamp).mtimeMs < AGENT_RETRY_MS) return; } catch (e) { /* no stamp yet */ }
+    var dry = process.env.AE_AGENT_DRYRUN === "1";
+    if (!dry && (!fs.existsSync(AGENT_START_JSX) || !fs.existsSync(AGENT_EXE) || !aeRunning())) return;
+    try { fs.writeFileSync(stamp, String(now)); } catch (e) {}
+    if (dry) { log("agent", sid, label, shown, "restart requested (dry run)"); return; }
+    try {
+        var child = require("child_process").spawn(AGENT_EXE, ["-r", AGENT_START_JSX],
+            { detached: true, stdio: "ignore", windowsHide: true });
+        child.unref();
+    } catch (e) { log("agent", sid, label, shown, "restart failed: " + clean(String(e)).slice(0, 120)); return; }
+    var until = Date.now() + AGENT_WAIT_MS, up = false;
+    while (Date.now() < until) { sleepMs(250); if (agentAlive(Date.now())) { up = true; break; } }
+    log("agent", sid, label, shown, up ? "no live heartbeat: agent restarted" : "no live heartbeat: restart sent, agent not up yet");
+}
+
 function readStdin() {
     try { return fs.readFileSync(0, "utf8"); } catch (e) { return ""; }
 }
@@ -352,6 +407,8 @@ function main() {
             return;
         }
     }
+
+    if (pre) { try { ensureAgent(sid, label, shown, now); } catch (e) {} }
 
     writeAtomic(stateFile, [
         "state=busy",
