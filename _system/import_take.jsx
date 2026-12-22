@@ -90,8 +90,8 @@ function importTake(jsonPath, opts) {
             if (it instanceof CompItem && it.name === name) hits.push(it);
         }
         if (hits.length === 0) return null;
-        for (var j = 0; j < hits.length; j++) { // prefer the one in _MASTER
-            if (hits[j].parentFolder && hits[j].parentFolder.name === "_MASTER") return hits[j];
+        for (var j = 0; j < hits.length; j++) { // prefer the one in __MASTER (projects made before 2026-12-22 have _MASTER)
+            if (hits[j].parentFolder && (hits[j].parentFolder.name === "__MASTER" || hits[j].parentFolder.name === "_MASTER")) return hits[j];
         }
         return hits[0];
     }

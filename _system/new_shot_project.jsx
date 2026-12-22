@@ -8,9 +8,9 @@
 //
 // What it builds (rules: D:\Biedr\_tools\cards\shot_tech.md, "Project"):
 //   * project: 16 bpc, working space "Rec.709 Gamma 2.4";
-//   * folders _MASTER, OUT, FOOTAGE\ORIGINAL, FOOTAGE\AI, REFS, TECH (TECH label Purple 10);
+//   * folders __MASTER (two underscores, Artem 2026-12-22; older projects have _MASTER), OUT, FOOTAGE\ORIGINAL, FOOTAGE\AI, REFS, TECH (TECH label Purple 10);
 //   * the plate in FOOTAGE\ORIGINAL (25 fps), refs in REFS;
-//   * _MASTER\<shot>: plate size, 25 fps, length = plate frames, start TC = plate TC (nudged 0.1 frame later against
+//   * __MASTER\<shot>: plate size, 25 fps, length = plate frames, start TC = plate TC (nudged 0.1 frame later against
 //     the float trap), plate layer "<shot>_plate" from 0, comp markers "EDIT IN <date>" / "EDIT OUT", work area = edit
 //     range, label Yellow 2, comment "IN PROGRESS";
 //   * OUT\OUT_<shot>: same size, length and start TC, the shot comp nested at 0.
@@ -99,7 +99,7 @@ function newShotProject(jsonPath) {
 
     // ---------------------------------------------------------------- folders
     var root = app.project.rootFolder;
-    var fMaster = app.project.items.addFolder("_MASTER");
+    var fMaster = app.project.items.addFolder("__MASTER");
     var fOut = app.project.items.addFolder("OUT");
     var fFootage = app.project.items.addFolder("FOOTAGE");
     var fOrig = app.project.items.addFolder("ORIGINAL"); fOrig.parentFolder = fFootage;
@@ -167,7 +167,7 @@ function newShotProject(jsonPath) {
     }
 
     // ---------------------------------------------------------------- report
-    REPORT.comp = "_MASTER\\" + comp.name;
+    REPORT.comp = "__MASTER\\" + comp.name;
     REPORT.out = "OUT\\" + outComp.name;
     REPORT.frames = Math.round(comp.duration * fps);
     REPORT.startTc = timeToCurrentFormat(comp.displayStartTime, fps);
