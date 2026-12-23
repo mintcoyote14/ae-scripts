@@ -43,7 +43,7 @@ var AGENT_START_JSX = "D:\\_SCRIPTS_\\_system\\mcp_agent_start.jsx";
 var AGENT_EXE = process.env.AE_MCP_EXE || "C:\\Program Files\\Adobe\\Adobe After Effects 2027\\Support Files\\AfterFX.exe";
 var AGENT_LIVE_MS = 20 * 1000;
 var AGENT_BUSY_MS = 90 * 60 * 1000;
-var AGENT_RETRY_MS = 3 * 60 * 1000;
+var AGENT_RETRY_MS = 30 * 1000;   // 2026-12-23: was 3 min; without an agent every call pops AE up anyway
 var AGENT_WAIT_MS = 5000;
 
 function agentAlive(now) {
